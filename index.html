@@ -1,0 +1,216 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WH-Questions Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cerebri+Sans:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cerebri Sans', sans-serif;
+            background: linear-gradient(135deg, #a1c4fd, #ffb1c1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .quiz-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            font-size: 2em;
+            margin-bottom: 20px;
+        }
+        .question {
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            color: #444;
+        }
+        input[type="text"] {
+            padding: 10px;
+            font-size: 1em;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            width: 80%;
+            margin-bottom: 20px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #ff6f61;
+            box-shadow: 0 0 8px rgba(255, 111, 97, 0.3);
+            outline: none;
+        }
+        button {
+            background: #ff6f61;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1em;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 5px;
+            transition: transform 0.2s, background 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+            background: #e65b50;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .feedback {
+            font-size: 1.3em;
+            margin: 20px 0;
+        }
+        .correct {
+            color: #28a745;
+        }
+        .incorrect {
+            color: #dc3545;
+        }
+        .emoji {
+            font-size: 1.5em;
+            margin-left: 10px;
+        }
+        .score {
+            font-size: 1.5em;
+            font-weight: 600;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="quiz-container">
+        <h1>WH-Questions Quiz</h1>
+        <div class="question" id="question"></div>
+        <input type="text" id="answer" placeholder="Type your answer (who, when, what, where, how, why)">
+        <div>
+            <button id="submitBtn" onclick="checkAnswer()">Submit 🚀</button>
+            <button id="nextBtn" onclick="nextQuestion()" disabled>Next 🔄</button>
+        </div>
+        <div class="feedback" id="feedback"></div>
+        <div class="score" id="score" style="display: none;"></div>
+    </div>
+    <script>
+        const questions = [
+            { q: "_____ is your name? My name is Tom.", a: "What" },
+            { q: "_____ are you from? I am from Canada.", a: "Where" },
+            { q: "_____ is your birthday? It is on July 10th.", a: "When" },
+            { q: "_____ is that girl? She is my sister.", a: "Who" },
+            { q: "_____ do you go to school? I go to school by bus.", a: "How" },
+            { q: "_____ are you crying? Because I lost my toy.", a: "Why" },
+            { q: "_____ old are you? I am 8 years old.", a: "How" },
+            { q: "_____ is your favorite color? My favorite color is blue.", a: "What" },
+            { q: "_____ is the library? It is next to the park.", a: "Where" },
+            { q: "_____ do you do on weekends? I play soccer with my friends.", a: "What" },
+            { q: "_____ is your teacher? Mr. Smith is my teacher.", a: "Who" },
+            { q: "_____ are you going? I am going to the store.", a: "Where" },
+            { q: "_____ do you feel today? I feel happy.", a: "How" },
+            { q: "_____ is he eating? He is eating an apple.", a: "What" },
+            { q: "_____ is the party? It is on Saturday.", a: "When" },
+            { q: "_____ is the weather like? It is sunny.", a: "What" },
+            { q: "_____ are they doing? They are reading a book.", a: "What" },
+            { q: "_____ time is it? It is 3 o'clock.", a: "What" },
+            { q: "_____ is your best friend? Jenny is my best friend.", a: "Who" },
+            { q: "_____ can't you come to the party? Because I am sick.", a: "Why" }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+
+        function loadQuestion() {
+            document.getElementById('question').innerText = `${currentQuestion + 1}. ${questions[currentQuestion].q}`;
+            document.getElementById('answer').value = '';
+            document.getElementById('feedback').innerText = '';
+            document.getElementById('submitBtn').disabled = false;
+            document.getElementById('nextBtn').disabled = true;
+        }
+
+        function checkAnswer() {
+            const userAnswer = document.getElementById('answer').value.trim().toLowerCase();
+            const correctAnswer = questions[currentQuestion].a.toLowerCase();
+            const feedback = document.getElementById('feedback');
+
+            if (userAnswer === correctAnswer) {
+                feedback.innerHTML = `Correct! 😊`;
+                feedback.className = 'feedback correct';
+                score++;
+            } else {
+                feedback.innerHTML = `Incorrect ❌. The correct answer is "${questions[currentQuestion].a}".`;
+                feedback.className = 'feedback incorrect';
+            }
+
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('nextBtn').disabled = false;
+        }
+
+        function nextQuestion() {
+            currentQuestion++;
+            if (currentQuestion < questions.length) {
+                loadQuestion();
+            } else {
+                document.getElementById('question').style.display = 'none';
+                document.getElementById('answer').style.display = 'none';
+                document.getElementById('submitBtn').style.display = 'none';
+                document.getElementById('nextBtn').style.display = 'none';
+                document.getElementById('feedback').style.display = 'none';
+                document.getElementById('score').style.display = 'block';
+                document.getElementById('score').innerText = `You got ${score} out of ${questions.length} questions right!`;
+            }
+        }
+
+        // Load the first question
+        loadQuestion();
+    </script>
+</body>
+</html>
